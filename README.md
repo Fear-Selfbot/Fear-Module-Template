@@ -59,8 +59,7 @@ module/
 Every module must define a class inheriting from `Module`.
 
 ```python
-from fearModule.client import FearClient
-from fearModule.module import Module
+from fearModule import FearClient, Module
 
 class MyModule(Module):
     name = "My Module"
