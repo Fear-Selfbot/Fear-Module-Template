@@ -38,7 +38,7 @@ Modify `main.py` and add your handlers inside `handlers/`.
 module/
 ├── handlers/
 │   ├── __init__.py
-│   └── test.py
+│   └── example.py
 ├── fear-module.json
 ├── pyproject.toml
 ├── uv.lock
