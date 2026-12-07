@@ -30,16 +30,15 @@ uv sync
 
 ### 4. Start developing
 
-Modify `main.py` and add your handlers inside `src/handlers/`.
+Modify `main.py` and add your handlers inside `handlers/`.
 
 ## Project Structure
 
 ```text
 module/
-├── src/
-│   └── handlers/
-│       ├── __init__.py
-│       └── test.py
+├── handlers/
+│   ├── __init__.py
+│   └── test.py
 ├── fear-module.json
 ├── pyproject.toml
 ├── uv.lock
@@ -53,7 +52,7 @@ module/
 | `fear-module.json` | Module metadata and compatibility information |
 | `pyproject.toml` | Project configuration and dependencies |
 | `uv.lock` | Locked dependency versions |
-| `src/handlers/` | Command handlers and related logic |
+| `handlers/` | Command handlers and related logic |
 
 ## Module Structure
 
