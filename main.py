@@ -1,6 +1,6 @@
 from fearModule import FearClient, Module
 
-from handlers import example
+from .handlers import example
 
 
 class Example(Module):
