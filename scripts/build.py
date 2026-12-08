@@ -43,6 +43,9 @@ EXCLUDED_FILES = {
     ".coverage",
     ".DS_Store",
     "Thumbs.db",
+    ".gitignore",
+    "README.md",
+    ".python-version",
 }
 EXCLUDED_SUFFIXES = {".pyc", ".pyo"}
 
@@ -71,7 +74,7 @@ def load_manifest() -> dict[str, object]:
         raise ValueError(f"Cannot read {MANIFEST_NAME}: {exc}") from exc
 
     if not isinstance(manifest, dict):
-        raise ValueError(f"{MANIFEST_NAME} must contain a JSON object")
+        raise TypeError(f"{MANIFEST_NAME} must contain a JSON object")
 
     required_fields = (
         "id",
