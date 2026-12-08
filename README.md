@@ -132,7 +132,7 @@ Before submitting:
    You can choose another output path with `--output`:
 
    ```bash
-   uv run scripts/build.py --output release/my-module.zip
+   uv run scripts/build.py --output ../my-module.zip
    ```
 
 5. Copy the generated ZIP to `modules/<module-id>/<version>.zip` in your FUR fork and use the printed SHA256 in `registry.json`.
