@@ -3,8 +3,12 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 import zipfile
 from pathlib import Path, PurePosixPath
 
@@ -116,6 +120,56 @@ def load_manifest() -> dict[str, object]:
     return manifest
 
 
+def validate_dependencies() -> None:
+    uv = shutil.which("uv")
+    if uv is None:
+        raise RuntimeError(
+            "uv was not found. Install uv before building the module."
+        )
+
+    print("Checking uv.lock...")
+    lock_result = subprocess.run(
+        [uv, "lock", "--check", "--project", str(ROOT)],
+        cwd=ROOT,
+        check=False,
+    )
+    if lock_result.returncode != 0:
+        raise RuntimeError(
+            "uv.lock is out of date or invalid. Run 'uv lock' and try again."
+        )
+
+    print("Checking dependency installation...")
+    with tempfile.TemporaryDirectory(prefix="fear-module-build-") as temp_dir:
+        env = os.environ.copy()
+        env["UV_PROJECT_ENVIRONMENT"] = str(Path(temp_dir) / ".venv")
+
+        sync_result = subprocess.run(
+            [
+                uv,
+                "sync",
+                "--locked",
+                "--no-dev",
+                "--no-install-project",
+                "--project",
+                str(ROOT),
+                "--python",
+                sys.executable,
+                "--no-progress",
+            ],
+            cwd=ROOT,
+            env=env,
+            check=False,
+        )
+
+    if sync_result.returncode != 0:
+        raise RuntimeError(
+            "Dependency installation failed with the same uv sync options "
+            "used by FearClient."
+        )
+
+    print("Dependency check passed.")
+
+
 def should_exclude(path: Path, output_path: Path) -> bool:
     if path.is_symlink():
         return True
@@ -186,6 +240,8 @@ def main() -> int:
 
     try:
         manifest = load_manifest()
+        validate_dependencies()
+
         module_id = str(manifest["id"])
         version = str(manifest["version"])
 
@@ -205,7 +261,7 @@ def main() -> int:
         build_archive(output_path, files)
         checksum = calculate_sha256(output_path)
 
-    except (OSError, ValueError, zipfile.BadZipFile) as exc:
+    except (OSError, ValueError, RuntimeError, zipfile.BadZipFile) as exc:
         print(f"Build failed: {exc}", file=sys.stderr)
         return 1
 
