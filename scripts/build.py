@@ -13,7 +13,10 @@ MANIFEST_NAME = "fear-module.json"
 REQUIRED_FILES = ("fear-module.json", "pyproject.toml", "uv.lock")
 
 MODULE_ID_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
-VERSION_PATTERN = re.compile(r"^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$")
+VERSION_PATTERN = re.compile(
+    r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$"
+)
+ENTRYPOINT_PATTERN = re.compile(r"^[a-zA-Z0-9_./-]+\.py$")
 
 EXCLUDED_DIRS = {
     ".git",
@@ -92,24 +95,23 @@ def load_manifest() -> dict[str, object]:
     if not isinstance(version, str) or not VERSION_PATTERN.fullmatch(version):
         raise ValueError("Manifest field 'version' must use MAJOR.MINOR.PATCH")
 
-    if not isinstance(entrypoint, str):
-        raise ValueError("Manifest field 'entrypoint' must be a string")
+    if (
+        not isinstance(entrypoint, str)
+        or not ENTRYPOINT_PATTERN.fullmatch(entrypoint)
+    ):
+        raise ValueError("Manifest field 'entrypoint' must be a relative Python path")
 
     entrypoint_path = PurePosixPath(entrypoint)
-    if (
-        entrypoint_path.is_absolute()
-        or ".." in entrypoint_path.parts
-        or not entrypoint.endswith(".py")
-    ):
-        raise ValueError("Manifest field 'entrypoint' must be a safe relative .py path")
+    if entrypoint_path.is_absolute() or ".." in entrypoint_path.parts:
+        raise ValueError("Manifest field 'entrypoint' must be a safe relative path")
 
     for filename in REQUIRED_FILES:
         if not (ROOT / filename).is_file():
             raise ValueError(f"Missing required file: {filename}")
 
     entrypoint_file = ROOT.joinpath(*entrypoint_path.parts)
-    if not entrypoint_file.is_file():
-        raise ValueError(f"Entrypoint does not exist: {entrypoint}")
+    if entrypoint_file.is_symlink() or not entrypoint_file.is_file():
+        raise ValueError(f"Entrypoint does not exist or is a symlink: {entrypoint}")
 
     return manifest
 
@@ -207,8 +209,13 @@ def main() -> int:
         print(f"Build failed: {exc}", file=sys.stderr)
         return 1
 
+    archive_display = (
+        output_path.relative_to(ROOT)
+        if output_path.is_relative_to(ROOT)
+        else output_path
+    )
     print(f"Module:  {module_id}@{version}")
-    print(f"Archive: {output_path.relative_to(ROOT) if output_path.is_relative_to(ROOT) else output_path}")
+    print(f"Archive: {archive_display}")
     print(f"Files:   {len(files)}")
     print(f"Size:    {output_path.stat().st_size:,} bytes")
     print(f"SHA256:  {checksum}")
