@@ -1,4 +1,3 @@
-
 # Fear Module Template
 
 **The official starter template for FearClient modules.**
@@ -39,6 +38,8 @@ module/
 ├── handlers/
 │   ├── __init__.py
 │   └── example.py
+├── scripts/
+│   └── build.py
 ├── fear-module.json
 ├── pyproject.toml
 ├── uv.lock
@@ -53,6 +54,7 @@ module/
 | `pyproject.toml` | Project configuration and dependencies |
 | `uv.lock` | Locked dependency versions |
 | `handlers/` | Command handlers and related logic |
+| `scripts/build.py` | Builds a FUR-compatible ZIP archive and calculates its SHA256 |
 
 ## Module Structure
 
@@ -119,8 +121,22 @@ Before submitting:
 1. Verify the module works correctly.
 2. Update its version in `fear-module.json`.
 3. Ensure dependencies are locked.
-4. Prepare the module archive according to FUR requirements.
-5. Submit a Pull Request.
+4. Build the archive:
+
+   ```bash
+   uv run scripts/build.py
+   ```
+
+   The script creates `dist/<module-id>/<version>.zip` and prints its SHA256 checksum. It validates the manifest and required files, and excludes Git metadata, virtual environments, caches, local environment files, and the build script itself.
+
+   You can choose another output path with `--output`:
+
+   ```bash
+   uv run scripts/build.py --output release/my-module.zip
+   ```
+
+5. Copy the generated ZIP to `modules/<module-id>/<version>.zip` in your FUR fork and use the printed SHA256 in `registry.json`.
+6. Submit a Pull Request.
 
 See the [FUR contribution guidelines](https://github.com/Fear-Selfbot/Fear-User-Repository/blob/main/CONTRIBUTING.md) for details.
 
