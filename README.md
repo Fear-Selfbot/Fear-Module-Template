@@ -30,7 +30,7 @@ uv sync
 
 ### 4. Start developing
 
-Modify `main.py` and add your handlers inside `handlers/`.
+Modify `main.py` and add your handlers inside `handlers/`. Use package-relative imports inside your module, for example `from .handlers import example`.
 
 ## Project Structure
 
