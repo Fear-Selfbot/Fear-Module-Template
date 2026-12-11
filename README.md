@@ -124,7 +124,7 @@ Before submitting:
 4. Build the archive:
 
    ```bash
-   uv run scripts/build.py
+   uv run build
    ```
 
    The script checks that `uv.lock` matches `pyproject.toml`, then runs the same locked production dependency installation used by FearClient (`uv sync --locked --no-dev --no-install-project`) in a temporary environment. It creates `dist/<module-id>/<version>.zip` and prints its SHA256 checksum only if these checks pass. The temporary environment is removed afterward. The script also validates the manifest and required files, and excludes Git metadata, virtual environments, caches, local environment files, and the build script itself.
