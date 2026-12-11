@@ -38,6 +38,7 @@ EXCLUDED_DIRS = {
     "build",
     "dist",
     "wheels",
+    "scripts"
 }
 EXCLUDED_FILES = {
     ".coverage",
