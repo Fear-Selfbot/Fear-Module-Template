@@ -103,7 +103,6 @@ jobs:
           import json
           import os
           import subprocess
-          import textwrap
           import zipfile
           from pathlib import Path
 
@@ -129,31 +128,35 @@ jobs:
               text=True,
           ).strip() or "- No commit messages available."
 
-          notes = textwrap.dedent(f"""\
-          ## Changes
-
-          {changes}
-
-          ## Module information
-
-          | Field | Value |
-          |---|---|
-          | Module ID | {manifest['id']} |
-          | Version | {manifest['version']} |
-          | Name | {manifest['name']} |
-          | Author | {manifest['author']} |
-          | Minimum Fear version | {manifest['min_fear_version']} |
-          | Files | {len(files)} |
-          | Archive size | {size:,} bytes |
-          | SHA256 | {digest} |
-
-          ## Archive contents
-
-          {chr(10).join(f"- {name}" for name in files)}
-
-          ---
-          Built from commit {subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()[:7]}.
-          """)
+          commit = subprocess.check_output(
+              ["git", "rev-parse", "HEAD"], text=True
+          ).strip()[:7]
+          notes = "\n".join([
+              "## Changes",
+              "",
+              changes,
+              "",
+              "## Module information",
+              "",
+              "| Field | Value |",
+              "|---|---|",
+              f"| Module ID | {manifest['id']} |",
+              f"| Version | {manifest['version']} |",
+              f"| Name | {manifest['name']} |",
+              f"| Author | {manifest['author']} |",
+              f"| Minimum Fear version | {manifest['min_fear_version']} |",
+              f"| Files | {len(files)} |",
+              f"| Archive size | {size:,} bytes |",
+              f"| SHA256 | {digest} |",
+              "",
+              "## Archive contents",
+              "",
+              *(f"- {name}" for name in files),
+              "",
+              "---",
+              f"Built from commit {commit}.",
+              "",
+          ])
 
           Path("release-notes.md").write_text(notes, encoding="utf-8")
           print(f"Archive: {archive}")
@@ -177,7 +180,7 @@ jobs:
           TAG: ${{ steps.version.outputs.tag }}
         run: |
           MODULE_ID="$(python -c 'import json; print(json.loads(open("fear-module.json", encoding="utf-8").read())["id"])')"
-          VERSION="\${TAG#v}"
+          VERSION="${TAG#v}"
           ARCHIVE="dist/$MODULE_ID/$VERSION.zip"
 
           gh release create "$TAG" "$ARCHIVE" \
