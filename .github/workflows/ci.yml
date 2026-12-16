@@ -39,32 +39,37 @@ jobs:
       - name: Check metadata consistency
         run: |
           python - <<'PY'
+          import ast
           import json
-          import re
           import tomllib
           from pathlib import Path
 
           manifest = json.loads(Path("fear-module.json").read_text(encoding="utf-8"))
           project = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))
-          source = Path("main.py").read_text(encoding="utf-8")
+          module_tree = ast.parse(Path("main.py").read_text(encoding="utf-8"))
 
-          match = re.search(
-              r'^\\s*version\\s*:\\s*str\\s*=\\s*["\\']([^"\\']+)["\\']',
-              source,
-              re.MULTILINE,
-          )
-          if match is None:
-              raise SystemExit("Could not find the module version in main.py")
+          module_versions = [
+              node.value.value
+              for node in ast.walk(module_tree)
+              if isinstance(node, ast.AnnAssign)
+              and isinstance(node.target, ast.Name)
+              and node.target.id == "version"
+              and isinstance(node.value, ast.Constant)
+              and isinstance(node.value.value, str)
+          ]
+
+          if len(module_versions) != 1:
+              raise SystemExit("Expected exactly one string version declaration in main.py")
 
           versions = {
               "fear-module.json": manifest.get("version"),
-              "main.py": match.group(1),
+              "main.py": module_versions[0],
               "pyproject.toml": project.get("project", {}).get("version"),
           }
 
-          if len(set(versions.values())) != 1 or None in versions.values():
-              details = "\\n".join(f"  {file}: {version}" for file, version in versions.items())
-              raise SystemExit(f"Version mismatch:\\n{details}")
+          if None in versions.values() or len(set(versions.values())) != 1:
+              details = "\n".join(f"  {file}: {version}" for file, version in versions.items())
+              raise SystemExit(f"Version mismatch:\n{details}")
 
           print(f"All project versions match: {next(iter(versions.values()))}")
           PY
