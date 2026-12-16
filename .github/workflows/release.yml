@@ -71,16 +71,40 @@ jobs:
                   valid_tags.append((tuple(map(int, tag_match.groups())), tag))
 
           previous = max(valid_tags, default=None)
-          should_release = previous is None or current > previous[0]
+          if previous is not None:
+              should_release = current > previous[0]
+              previous_tag = previous[1]
+              print(f"Latest release: {previous_tag}")
+          else:
+              parent = subprocess.run(
+                  ["git", "rev-parse", "HEAD^"],
+                  capture_output=True,
+                  text=True,
+                  check=False,
+              )
+              if parent.returncode == 0:
+                  previous_manifest = json.loads(
+                      subprocess.check_output(
+                          ["git", "show", "HEAD^:fear-module.json"], text=True
+                      )
+                  )
+                  previous_match = pattern.fullmatch(previous_manifest["version"])
+                  if previous_match is None:
+                      raise SystemExit("Previous commit has an invalid module version")
+                  previous_version = tuple(map(int, previous_match.groups()))
+                  should_release = current > previous_version
+                  print(f"Previous commit version: {previous_manifest['version']}")
+              else:
+                  should_release = True
+                  print("No previous commit or release tag found; creating the initial release.")
+              previous_tag = ""
 
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write(f"version={version}\n")
               output.write(f"tag=v{version}\n")
               output.write(f"should_release={str(should_release).lower()}\n")
-              output.write(f"previous_tag={previous[1] if previous else ''}\n")
+              output.write(f"previous_tag={previous_tag}\n")
 
-          if previous:
-              print(f"Latest release: {previous[1]}")
           print(f"Current version: v{version}")
           print(
               "A new release will be created."
