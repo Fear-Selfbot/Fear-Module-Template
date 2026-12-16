@@ -1,0 +1,184 @@
+name: Release
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Publish module release
+    if: >-
+      ${{ github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.event == 'push' &&
+          github.event.workflow_run.head_branch == 'main' }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out tested commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Check whether the version was increased
+        id: version
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import re
+          import subprocess
+          from pathlib import Path
+
+          version = json.loads(
+              Path("fear-module.json").read_text(encoding="utf-8")
+          )["version"]
+
+          pattern = re.compile(r"^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$")
+          match = pattern.fullmatch(version)
+          if match is None:
+              raise SystemExit(f"Invalid semantic version: {version}")
+
+          current = tuple(map(int, match.groups()))
+          tags = subprocess.check_output(
+              ["git", "tag", "--list", "v[0-9]*"], text=True
+          ).splitlines()
+
+          valid_tags = []
+          for tag in tags:
+              tag_match = pattern.fullmatch(tag.removeprefix("v"))
+              if tag_match:
+                  valid_tags.append((tuple(map(int, tag_match.groups())), tag))
+
+          previous = max(valid_tags, default=None)
+          should_release = previous is None or current > previous[0]
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"version={version}\\n")
+              output.write(f"tag=v{version}\\n")
+              output.write(f"should_release={str(should_release).lower()}\\n")
+              output.write(f"previous_tag={previous[1] if previous else ''}\\n")
+
+          if previous:
+              print(f"Latest release: {previous[1]}")
+          print(f"Current version: v{version}")
+          print("A new release will be created." if should_release else
+                "Version was not increased. Skipping release.")
+          PY
+
+      - name: Build module archive
+        if: steps.version.outputs.should_release == 'true'
+        run: uv run build
+
+      - name: Generate release notes
+        if: steps.version.outputs.should_release == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          PREVIOUS_TAG: ${{ steps.version.outputs.previous_tag }}
+        run: |
+          python - <<'PY'
+          import hashlib
+          import json
+          import os
+          import zipfile
+          from pathlib import Path
+
+          manifest = json.loads(
+              Path("fear-module.json").read_text(encoding="utf-8")
+          )
+          archive = Path("dist") / manifest["id"] / f"{manifest['version']}.zip"
+          if not archive.is_file():
+              raise SystemExit(f"Build archive not found: {archive}")
+
+          digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+          size = archive.stat().st_size
+          with zipfile.ZipFile(archive) as bundle:
+              files = sorted(bundle.namelist())
+
+          previous_tag = os.environ["PREVIOUS_TAG"]
+          import subprocess
+
+          revision_range = (
+              f"{previous_tag}..HEAD" if previous_tag else "HEAD"
+          )
+          changes = subprocess.check_output(
+              [
+                  "git", "log", revision_range, "--no-merges",
+                  "--format=- %s (`%h`)"
+              ],
+              text=True,
+          ).strip()
+
+          if not changes:
+              changes = "- No commit messages available."
+
+          notes = f"""## Changes
+
+          {changes}
+
+          ## Module information
+
+          | Field | Value |
+          |---|---|
+          | Module ID | `{manifest['id']}` |
+          | Version | `{manifest['version']}` |
+          | Name | {manifest['name']} |
+          | Author | {manifest['author']} |
+          | Minimum Fear version | `{manifest['min_fear_version']}` |
+          | Files | {len(files)} |
+          | Archive size | {size:,} bytes |
+          | SHA256 | `{digest}` |
+
+          ## Archive contents
+
+          {chr(10).join(f"- `{name}`" for name in files)}
+
+          ---
+          Built from commit `{os.environ.get('GITHUB_SHA', '') or subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()[:7]}`.
+          """
+
+          Path("release-notes.md").write_text(notes, encoding="utf-8")
+          print(f"Archive: {archive}")
+          print(f"Files: {len(files)}")
+          print(f"Size: {size:,} bytes")
+          print(f"SHA256: {digest}")
+          PY
+
+      - name: Create and push version tag
+        if: steps.version.outputs.should_release == 'true'
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          git tag -a "$TAG" -m "Release $TAG"
+          git push origin "$TAG"
+
+      - name: Publish GitHub Release
+        if: steps.version.outputs.should_release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          gh release create "$TAG" \
+            "dist/$(python -c 'import json; print(json.load(open("fear-module.json"))["id"])')/$TAG".replace("v", "", 1)".zip" \
+            --title "$TAG" \
+            --notes-file release-notes.md
