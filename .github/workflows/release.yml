@@ -76,28 +76,27 @@ jobs:
               previous_tag = previous[1]
               print(f"Latest release: {previous_tag}")
           else:
-              parent = subprocess.run(
-                  ["git", "rev-parse", "HEAD^"],
-                  capture_output=True,
+              history = subprocess.check_output(
+                  ["git", "log", "--reverse", "--format=%H", "--", "fear-module.json"],
                   text=True,
-                  check=False,
-              )
-              if parent.returncode == 0:
-                  previous_manifest = json.loads(
-                      subprocess.check_output(
-                          ["git", "show", "HEAD^:fear-module.json"], text=True
-                      )
+              ).splitlines()
+              if not history:
+                  raise SystemExit("Cannot find the initial module manifest in Git history")
+
+              initial_manifest = json.loads(
+                  subprocess.check_output(
+                      ["git", "show", f"{history[0]}:fear-module.json"], text=True
                   )
-                  previous_match = pattern.fullmatch(previous_manifest["version"])
-                  if previous_match is None:
-                      raise SystemExit("Previous commit has an invalid module version")
-                  previous_version = tuple(map(int, previous_match.groups()))
-                  should_release = current > previous_version
-                  print(f"Previous commit version: {previous_manifest['version']}")
-              else:
-                  should_release = True
-                  print("No previous commit or release tag found; creating the initial release.")
+              )
+              initial_match = pattern.fullmatch(initial_manifest["version"])
+              if initial_match is None:
+                  raise SystemExit("Initial commit has an invalid module version")
+
+              initial_version = tuple(map(int, initial_match.groups()))
+              should_release = current > initial_version
+              print(f"Initial repository version: {initial_manifest['version']}")
               previous_tag = ""
+
 
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write(f"version={version}\n")
