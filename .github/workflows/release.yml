@@ -165,24 +165,18 @@ jobs:
           print(f"SHA256: {digest}")
           PY
 
-      - name: Create and push version tag
-        if: ${{ steps.version.outputs.should_release == 'true' }}
-        env:
-          TAG: ${{ steps.version.outputs.tag }}
-        run: |
-          git tag -a "$TAG" -m "Release $TAG"
-          git push origin "$TAG"
-
       - name: Publish GitHub Release
         if: ${{ steps.version.outputs.should_release == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.version.outputs.tag }}
+          TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           MODULE_ID="$(python -c 'import json; print(json.loads(open("fear-module.json", encoding="utf-8").read())["id"])')"
           VERSION="${TAG#v}"
           ARCHIVE="dist/$MODULE_ID/$VERSION.zip"
 
           gh release create "$TAG" "$ARCHIVE" \
+            --target "$TARGET_SHA" \
             --title "$TAG" \
             --notes-file release-notes.md
