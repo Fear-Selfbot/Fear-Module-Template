@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Quality checks
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Validate lockfile
+        run: uv lock --check
+
+      - name: Check metadata consistency
+        run: |
+          python - <<'PY'
+          import json
+          import re
+          import tomllib
+          from pathlib import Path
+
+          manifest = json.loads(Path("fear-module.json").read_text(encoding="utf-8"))
+          project = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))
+          source = Path("main.py").read_text(encoding="utf-8")
+
+          match = re.search(
+              r'^\\s*version\\s*:\\s*str\\s*=\\s*["\\']([^"\\']+)["\\']',
+              source,
+              re.MULTILINE,
+          )
+          if match is None:
+              raise SystemExit("Could not find the module version in main.py")
+
+          versions = {
+              "fear-module.json": manifest.get("version"),
+              "main.py": match.group(1),
+              "pyproject.toml": project.get("project", {}).get("version"),
+          }
+
+          if len(set(versions.values())) != 1 or None in versions.values():
+              details = "\\n".join(f"  {file}: {version}" for file, version in versions.items())
+              raise SystemExit(f"Version mismatch:\\n{details}")
+
+          print(f"All project versions match: {next(iter(versions.values()))}")
+          PY
+
+      - name: Check Python syntax
+        run: python -m compileall -q main.py handlers scripts
+
+      - name: Run Ruff lint
+        run: uvx ruff check .
+
+      - name: Check Ruff formatting
+        run: uvx ruff format --check .
+
+      - name: Build module
+        run: uv run build
