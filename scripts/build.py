@@ -29,16 +29,25 @@ EXCLUDED_DIRS = {
     ".pytest_cache",
     ".mypy_cache",
     ".ruff_cache",
+    ".hypothesis",
+    ".cache",
     ".github",
     "docs",
     ".tox",
     ".nox",
     "__pycache__",
+    "__pypackages__",
     "node_modules",
+    "venv",
+    "env",
+    "htmlcov",
+    "coverage",
     "build",
     "dist",
     "wheels",
     "scripts",
+    "tests",
+    "test",
 }
 EXCLUDED_FILES = {
     ".coverage",
@@ -58,8 +67,13 @@ EXCLUDED_FILES = {
     ".coveragerc",
     "README.md",
     ".python-version",
+    ".env.example",
+    ".env.sample",
+    ".env.template",
+    "Pipfile",
+    "Pipfile.lock",
 }
-EXCLUDED_SUFFIXES = {".pyc", ".pyo"}
+EXCLUDED_SUFFIXES = {".pyc", ".pyo", ".log", ".tmp", ".bak", ".orig"}
 
 
 def parse_args() -> argparse.Namespace:
