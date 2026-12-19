@@ -29,7 +29,7 @@ uv sync
 
 ### 4. Start developing
 
-Modify `main.py` and add your handlers inside `handlers/`. Use package-relative imports inside your module, for example `from .handlers import example`.
+Modify `main.py` and add your handlers inside `handlers/`. Use package-relative imports inside your module, for example `from .handlers import example`. Register command handlers with the SDK decorators, such as `@command.on_message(me_only=True)`.
 
 ## Project Structure
 
