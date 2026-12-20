@@ -1,7 +1,7 @@
 {
   "id": "my-module",
   "name": "My Module",
-  "version": "1.0.2",
+  "version": "0.0.0",
   "author": "Your Name",
   "description": "A short description of your module.",
   "entrypoint": "main.py",

@@ -1,11 +1,22 @@
+from typing import TYPE_CHECKING
+
 from fearModule import FearClient, Module
 
-from .handlers import example
+# Type checking needed because
+# "ty" cannot resolve path starting with "."
+# so we ignore "import not found" and adding
+# type checking manually.
+# For FearClient its necessary that imports of handlers start with "."
+
+if TYPE_CHECKING:
+    from handlers import example
+
+from .handlers import example  # ty: ignore[import-not-found]
 
 
 class Example(Module):
     name: str = "Example"
-    version: str = "1.0.2"
+    version: str = "0.0.0"
     author: str = "Author"
 
     def __init__(self, client: FearClient) -> None:
